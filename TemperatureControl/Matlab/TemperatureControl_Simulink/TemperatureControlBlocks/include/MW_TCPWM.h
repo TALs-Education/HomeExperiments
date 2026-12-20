@@ -12,10 +12,10 @@ extern "C" {
 
 #if !( defined(MATLAB_MEX_FILE) || defined(RSIM_PARAMETER_LOADING) || defined(RSIM_WITH_SL_SOLVER) )
 
-/* Starts PWM on a GPT pin at freqHz (1-5 kHz) with 0 % duty.
+/* Starts PWM on a GPT pin at freqHz (500 Hz - 50 kHz) with 0 % duty.
  * Returns 0 on success, -1 on failure (too many instances, pin without a
  * GPT output, GPT channel already used by another block, or a frequency
- * outside 1-5 kHz). */
+ * outside 500 Hz - 50 kHz). */
 int MW_TCPWM_Setup(uint8_T pin, real32_T freqHz, uint8_T *index);
 
 /* duty: 0..1 (clamped). Resolution is one timer count. */
@@ -39,7 +39,7 @@ void MW_TCPWM_Release(void);
 #endif
 
 #define MW_TCPWM_MAX_INSTANCES 4
-#define MW_TCPWM_MIN_FREQ_HZ 1000.0f
-#define MW_TCPWM_MAX_FREQ_HZ 5000.0f
+#define MW_TCPWM_MIN_FREQ_HZ 500.0f
+#define MW_TCPWM_MAX_FREQ_HZ 50000.0f
 
 #endif /* MW_TCPWM_H */

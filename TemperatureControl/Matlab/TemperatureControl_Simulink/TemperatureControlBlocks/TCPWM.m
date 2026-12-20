@@ -1,16 +1,19 @@
 classdef TCPWM < TCBlockBase
-    % TCPWM High-resolution PWM at 1-5 kHz for the Temperature Control board.
+    % TCPWM High-resolution PWM, 500 Hz - 50 kHz, for the Temperature Control board.
     %
     %   Drives a GPT timer output of the Arduino Uno R4 Minima with the duty
     %   in raw timer counts. The resolution is the full timer period,
-    %   48 MHz / frequency: 48000 counts (15.6 bits) at 1 kHz, 9600 counts
-    %   (13.2 bits) at 5 kHz. The stock PWM block uses 8 bits.
+    %   48 MHz / (prescaler * frequency): 48000 counts (15.6 bits) at 1 kHz,
+    %   960 counts (9.9 bits) at 50 kHz; below about 732 Hz the 16-bit
+    %   channels use a prescaler (500 Hz: 24000 counts). The stock PWM block
+    %   uses 8 bits.
     %
-    %   The frequency is limited to 1-5 kHz because the heater MOSFETs
-    %   (AO3400A) are switched straight from the MCU pin, with no gate
-    %   driver: each slow edge dissipates energy in the MOSFET, so fewer
-    %   edges per second keep it cool, and the long period gives the fine
-    %   duty resolution.
+    %   The frequency is a design choice. The heater MOSFETs (AO3400A) are
+    %   switched straight from the MCU pin through 1 kOhm, so each edge takes
+    %   0.3-0.6 us: the switching loss stays below about 2 % of the heater
+    %   power over the whole range, but every pulse is about 1.6 us longer
+    %   than commanded (duty +0.2 % at 1 kHz, +1.6 % at 10 kHz, about +8 % at
+    %   50 kHz). The beam averages any frequency above a few hertz.
     %
     %   Temperature Control board: Heater 1 = D9 (GPT7), Heater 2 = D10
     %   (GPT3), fan = D11 (GPT1). Only one pin per GPT channel can be used.
@@ -32,7 +35,7 @@ classdef TCPWM < TCBlockBase
         Pin = 9;
         %Duty cycle input range
         DutyRange = '0 to 100 (%)';
-        %Frequency (Hz), 1000 to 5000
+        %Frequency (Hz), 500 to 50000
         Frequency = 1000;
         %Output timer counts per period
         OutputCounts (1,1) logical = false;
@@ -64,7 +67,7 @@ classdef TCPWM < TCBlockBase
 
         function set.Frequency(obj, val)
             validateattributes(val, {'numeric'}, ...
-                {'scalar', 'real', 'finite', '>=', 1000, '<=', 5000}, '', 'Frequency');
+                {'scalar', 'real', 'finite', '>=', 500, '<=', 50000}, '', 'Frequency');
             obj.Frequency = val;
         end
     end
@@ -146,8 +149,13 @@ classdef TCPWM < TCBlockBase
         end
 
         function s = iconDetail(obj)
-            s = sprintf('D%d  %g kHz  %d counts', obj.Pin, obj.Frequency / 1000, ...
-                round(48e6 / obj.Frequency));
+            n = 48e6 / obj.Frequency;
+            if ~ismember(obj.Pin, [2 3 11 12])   % 16-bit GPT channels: prescaler 1/4/16/64...
+                d = 1;
+                while n / d > 65535, d = d * 4; end
+                n = n / d;
+            end
+            s = sprintf('D%d  %g kHz  %d counts', obj.Pin, obj.Frequency / 1000, round(n));
         end
 
         function names = inputLabels(obj)
@@ -170,11 +178,12 @@ classdef TCPWM < TCBlockBase
     methods (Static, Access = protected)
         function header = getHeaderImpl
             header = matlab.system.display.Header(mfilename('class'), ...
-                'Title', 'PWM (Temperature Control, Uno R4, 1-5 kHz)', ...
-                'Text', ['High-resolution PWM on a GPT timer pin, 1 to 5 kHz. Duty ' ...
-                'resolution = 48 MHz / frequency: 48000 counts at 1 kHz, 9600 at 5 kHz. ' ...
-                'The heater MOSFETs are driven straight from the pin, so a low frequency ' ...
-                'keeps their switching losses small.' newline newline ...
+                'Title', 'PWM (Temperature Control, Uno R4, 500 Hz - 50 kHz)', ...
+                'Text', ['High-resolution PWM on a GPT timer pin, 500 Hz to 50 kHz. Duty ' ...
+                'resolution = 48 MHz / (prescaler x frequency): 48000 counts at 1 kHz, 960 ' ...
+                'at 50 kHz, 24000 at 500 Hz (prescaled). The frequency is your choice: the ' ...
+                'heater MOSFETs are driven straight from the pin, so each pulse comes out ' ...
+                'about 1.6 us longer than commanded (+0.2 % duty at 1 kHz, about +8 % at 50 kHz).' newline newline ...
                 'Temperature Control: Heater 1 = D9, Heater 2 = D10, fan = D11. Only ' ...
                 'one pin per GPT channel (GPT1 D2/D3/D11/D12, GPT3 D10/D13, GPT7 D8/D9, ' ...
                 '...). Don''t use the same pin in a stock PWM block.' newline newline ...

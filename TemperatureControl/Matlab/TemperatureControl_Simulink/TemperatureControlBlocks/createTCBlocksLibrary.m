@@ -1,7 +1,7 @@
 function createTCBlocksLibrary()
 % CREATETCBLOCKSLIBRARY Builds TemperatureControlBlocks.slx with the custom
 %   Uno R4 blocks for the Temperature Control board: Analog Input (external
-%   AREF, averaging, degC output) and PWM (1-5 kHz, high resolution).
+%   AREF, averaging, degC output) and PWM (500 Hz - 50 kHz, high resolution).
 %   Safe to re-run; it rebuilds the library.
 
 libName = 'TemperatureControlBlocks';

@@ -1,15 +1,19 @@
 /* High-resolution, low-frequency PWM for the Temperature Control board on the
  * Arduino Uno R4 Minima (Renesas RA4M1).
  *
- * Adapted from MW_R4PWM (HexaMotor V03 blocks). The heater MOSFETs (AO3400A)
- * are switched straight from the MCU pin, with no gate driver, so each edge is
- * slow and dissipates energy in the MOSFET. This driver limits the frequency
- * to 1-5 kHz: fewer edges per second, and a long period gives a fine duty
- * resolution:
- *     counts per period = 48 MHz / frequency
- *     1 kHz: 48000 counts (15.6 bits)    5 kHz: 9600 counts (13.2 bits)
- * Both fit the 16-bit GPT channels (D9 = GPT7, D10 = GPT3) without a
- * prescaler. analogWrite() instead uses 8 bits at a fixed 490 Hz.
+ * Adapted from MW_R4PWM (HexaMotor V03 blocks). Frequency 500 Hz - 50 kHz,
+ * chosen by the user. The heater MOSFETs (AO3400A) are switched straight from
+ * the MCU pin through 1 kOhm, so each edge takes 0.3-0.6 us (measured). Over
+ * this range the switching loss stays below about 2 % of the heater power,
+ * but every pulse is about 1.6 us longer than commanded: +0.2 % duty at
+ * 1 kHz, +1.6 % at 10 kHz, about +8 % at 50 kHz (measured at a 50 % command:
+ * 50.2 / 51.6 % at 1 / 10 kHz; 65.8 % at 100 kHz, outside the block range).
+ *     counts per period = 48 MHz / (prescaler * frequency)
+ *     1 kHz: 48000 counts (15.6 bits)    50 kHz: 960 counts (9.9 bits)
+ * The 16-bit GPT channels (D9 = GPT7, D10 = GPT3) need a prescaler below
+ * about 732 Hz; the core chooses it (500 Hz: /4, 24000 counts). The period
+ * is read back from the timer, so the duty scaling is right at any frequency.
+ * analogWrite() instead uses 8 bits at 490 Hz.
  *
  * The frequency is fixed at setup (no run-time change, unlike MW_R4PWM).
  * AGT pins are refused: the core uses an AGT for millis()/micros(). Each GPT
