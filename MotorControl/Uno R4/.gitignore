@@ -1,0 +1,17 @@
+# Simulink / code generation output
+slprj/
+*_ert_rtw/
+*.slxc
+*.asv
+*.autosave
+*.bin
+*.elf
+*.hex
+*.map
+# Arduino build output
+build/
+
+# development data and figures
+Development/data/
+Development/figures/
+__pycache__/
